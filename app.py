@@ -2,41 +2,44 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import yfinance as yf
+import altair as alt
+from datetime import date, timedelta
+import openpyxl as im
 
-#descargar precios desde yahoo finance
-tickers = ["IVV", "ILF", "SOXX"]# SP500, LATAM, SEMICONDUTORES
-vector_W = [0.5, 0.3, 0.2]
-vector_W = np.array(vector_W).reshape(-1,1)
-#========
-#APP
-#========
-st.title("Calculadora Riesgo De Mercado")
-#descarga de datos
-st.multiselect(label= "tickers", options=["IVV", "ILF", "SOXX"],key="tickers", default="SOXX")
-tickers = st.session_state["tickers"]
-#seleccionar pesos
-st.multiselect(label= "Pesos", options=[0.5,0.3,0.2],key="pesos")
-vector_W = st.session_state["pesos"]
-vector_W = np.array(vector_W).reshape(-1,1)
+# Titulo de la aplicacion
+st.set_page_config(page_title="Portafolio de inversion", layout="wide")
+st.title("Evolucion de activos en portafolio")
 
+# Panel lateral
+st.sidebar.header("Portafolio")
+entrada_tickers = st.sidebar.text_input("Tickers",value="SOXX, IVV, ILF")
 
-#descargar desde yaho finanzas
-if len(tickers) > 0:
-    df_price = yf.download(tickers, start ="2024-01-01", end="2026-09-30")["Close"]
-    df_price = df_price[tickers]
-    st.dataframe(df_price)
-    df_ret = df_price.pct_change().dropna()
-#matriz de varianza covarizanza
-df_cov = df_ret.cov()
-#calcular la varianza del portafolio
-w = vector_W
-w_t = w.T
-sigma = df_cov.values
-varianza = np.dot(sigma, w)
-varianza = np.dot(w_t, varianza)[0][0]
-desv = varianza**(1/2)
-volatilidad_anual = desv*(252**(1/2))#anualizacion
-reporte_volatilidad = f"La volatilidad anual del portafolio: {volatilidad_anual*100:.04}%"
-st.write(reporte_volatilidad)
+#separar los tickers ingresados
+Tickers = []
+for ticker in entrada_tickers:
+    ticker = ticker.strip().upper()
+    if ticker != "" and ticker not in Tickers:
+        Tickers.append(ticker)
+#Ingresar pesos de tickers
+entrada_pesos = st.sidebar.text_input("Pesos", value="50,30,20")
+#separar los pesos ingresados
+Pesos = []
+try:
+    for peso in entrada_pesos.split(","):
+        Pesos.append(float(peso.strip()))
+except ValueError:
+    Pesos= []
+    st.sidebar.warning("Ingresa valores numericos separados por coma como por ej: 20,30,10")
+#Seleccionar rango de fechas
+fecha_inicio = st.sidebar.date_input("Fecha de incio", value=date(2024,1,1))
+fecha_termino = st.sidebar.date_input("fecha de cierre",value=date.today())
 
-
+descargar = st.sidebar.button("Descargar datos")
+if not descargar:
+    st.info("configura la cartera antes de descargar")
+    st.stop()
+#Conectar con Yaho finance
+datos = yf.download(Tickers,start=fecha_inicio,end=fecha_termino, auto_adjust=False)
+if datos.empty:
+    st.warning("No hay fechas con precios disponibles")
+    st.stop()
