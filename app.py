@@ -43,3 +43,4 @@ datos = yf.download(Tickers,start=fecha_inicio,end=fecha_termino, auto_adjust=Fa
 if datos.empty:
     st.warning("No hay fechas con precios disponibles")
     st.stop()
+
